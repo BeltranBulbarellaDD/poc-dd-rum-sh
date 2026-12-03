@@ -9,12 +9,14 @@ import {
   INTAKE_SITE_US1_FED,
   type Site,
 } from "@datadog/js-core/transport";
+import JSON5 from "json5";
 import { originalConsoleMethods } from "@datadog/js-core/util";
 
 const schema = {
   applicationId: { type: "string", required: true },
   clientToken: { type: "string", required: true },
   site: { type: "site", required: true },
+  trackSessionAcrossSubdomains: { type: "boolean", default: false },
   sessionReplaySampleRate: { type: "percentage", default: 0 },
   defaultPrivacyLevel: {
     type: "enum",
@@ -108,6 +110,15 @@ export function parseTrackedEvents(setting: unknown): string[] {
     : DEFAULT_TRACKED_EVENTS;
 }
 
+// The Datadog RUM setup page shows the config as a JavaScript object literal (unquoted
+// keys, single quotes, trailing commas), which JSON.parse rejects. JSON5 is a superset of
+// JSON built around ES5 object literal syntax, so it accepts both.
+
+/**
+ * Parses the configuration: strict JSON first, then the JavaScript object literal shown on
+ * the Datadog setup page. Returns the full config (including keys the schema doesn't know
+ * about, like `remoteConfiguration`) plus validation errors for the fields we require.
+ */
 export function parseRumConfig(text: string): {
   config: RumConfig | null;
   errors: string[];
@@ -118,7 +129,11 @@ export function parseRumConfig(text: string): {
   try {
     config = JSON.parse(text);
   } catch {
-    return { config: null, errors: ["Enter valid JSON."] };
+    try {
+      config = JSON5.parse(text);
+    } catch {
+      return { config: null, errors: ["Enter valid JSON."] };
+    }
   }
   for (const key of ["applicationId", "clientToken", "site"])
     if (typeof config?.[key] === "string") config[key] = config[key].trim();
@@ -131,4 +146,10 @@ export function parseRumConfig(text: string): {
     config: validated ? { ...config, ...validated } : null,
     errors,
   };
+}
+
+/** Pretty-prints the configuration as JSON, normalizing JavaScript-style input. */
+export function formatRumConfig(text: string): string | null {
+  const { config } = parseRumConfig(text);
+  return config === null ? null : JSON.stringify(config, null, 2);
 }

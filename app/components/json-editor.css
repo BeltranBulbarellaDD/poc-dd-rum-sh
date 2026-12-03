@@ -1,0 +1,121 @@
+.dd-json-editor {
+  --dd-editor-bg: #f7f7fb;
+  --dd-editor-border: #dcdce8;
+  --dd-editor-text: #3c3c50;
+  --dd-editor-gutter-bg: #f0f0f6;
+  --dd-editor-gutter-border: #e4e4ee;
+  --dd-editor-gutter-text: #9a9ab8;
+
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 480px;
+  min-height: 304px;
+  overflow: auto;
+  border: 1px solid var(--dd-editor-border);
+  border-radius: 8px;
+  background: var(--dd-editor-bg);
+  /* Inherited by the editor's pre and textarea, which render on top. */
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 13px;
+  line-height: 20px;
+  tab-size: 2;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dd-json-editor:focus-within {
+  border-color: #7c4dff;
+  box-shadow: 0 0 0 2px rgba(124, 77, 255, 0.25);
+}
+
+.dd-json-editor__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.dd-json-editor__inner {
+  position: relative;
+  min-height: 302px;
+}
+
+.dd-json-editor__gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 44px;
+  box-sizing: border-box;
+  padding: 12px 10px 12px 0;
+  background: var(--dd-editor-gutter-bg);
+  border-right: 1px solid var(--dd-editor-gutter-border);
+  color: var(--dd-editor-gutter-text);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: right;
+  user-select: none;
+  pointer-events: none;
+}
+
+.dd-json-editor__gutter span {
+  display: block;
+  height: 20px;
+}
+
+.dd-json-editor pre {
+  color: var(--dd-editor-text); /* fallback for untokenized text */
+}
+
+.dd-json-editor textarea {
+  caret-color: #7c4dff;
+}
+
+.dd-json-editor textarea::selection {
+  background: rgba(124, 77, 255, 0.18);
+}
+
+.dd-json-editor textarea::placeholder {
+  color: var(--dd-editor-gutter-text);
+  -webkit-text-fill-color: var(--dd-editor-gutter-text);
+}
+
+.dd-json-editor--disabled {
+  opacity: 0.6;
+}
+
+.dd-json-editor--disabled textarea {
+  pointer-events: none;
+}
+
+/* Prism token classes, tuned for the light background */
+.dd-json-editor .token.property {
+  color: #7c4dff; /* keys */
+}
+.dd-json-editor .token.string {
+  color: #9a6700; /* amber/brown */
+}
+.dd-json-editor .token.number {
+  color: #0550ae; /* blue */
+}
+.dd-json-editor .token.boolean,
+.dd-json-editor .token.keyword,
+.dd-json-editor .token.constant {
+  color: #cf222e; /* true/false/null */
+}
+.dd-json-editor .token.punctuation,
+.dd-json-editor .token.operator {
+  color: #8a8aa3;
+}
+.dd-json-editor .token.comment {
+  color: #9a9ab8;
+  font-style: italic;
+}

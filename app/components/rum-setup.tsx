@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { DruidsEnvironment } from "@datadog/druids/layout/DruidsEnvironment";
-import { TextArea } from "@datadog/druids/form/TextArea";
+import { JsonEditor } from "./json-editor";
 import { Button } from "@datadog/druids/form/Button";
 import { StatusPill } from "@datadog/druids/pills/StatusPill";
 import { Badge } from "@datadog/druids/pills/Badge";
@@ -14,6 +14,7 @@ import type { action, loader } from "../routes/app._index";
 import {
   ALWAYS_TRACKED_EVENTS,
   CHECKOUT_EVENTS,
+  formatRumConfig,
   parseRumConfig,
   rumApplicationUrl,
   rumListUrl,
@@ -137,6 +138,13 @@ export default function RumSetup() {
   const { config, errors } = parseRumConfig(text);
   const applicationUrl = rumApplicationUrl(config);
 
+  // Converts a JavaScript object literal (what the Datadog setup page shows) to
+  // formatted JSON, automatically. Plain JSON is just re-indented.
+  function autoFormat(value: string) {
+    const formatted = formatRumConfig(value);
+    if (formatted !== null) setText(formatted);
+  }
+
   useEffect(() => {
     if (result?.saved) setText(result.configuration);
   }, [result]);
@@ -210,8 +218,9 @@ export default function RumSetup() {
               title="Add your RUM configuration"
               description={
                 <>
-                  Paste the JSON from your RUM application&apos;s setup page in
-                  Datadog. Required: applicationId, clientToken, site.
+                  Paste the configuration from your RUM application&apos;s setup
+                  page in Datadog — JSON or JavaScript, it is normalized
+                  automatically. Required: applicationId, clientToken, site.
                 </>
               }
               action={
@@ -225,17 +234,21 @@ export default function RumSetup() {
                 </s-stack>
               }
             >
-              <TextArea
+              <JsonEditor
                 id="rum-configuration"
-                aria-label="RUM configuration JSON"
+                label="RUM configuration JSON"
                 value={text}
-                defaultRows={14}
-                isFullWidth
-                isMonospace
-                maxLength={16384}
-                autoComplete="off"
+                placeholder='{ "applicationId": "…", "clientToken": "…", "site": "datadoghq.com" }'
                 isDisabled={saving || !!loadError}
-                onChange={(event) => setText(event.currentTarget.value)}
+                onValueChange={setText}
+                onPaste={(event) => {
+                  const pasted = event.clipboardData.getData("text");
+                  if (formatRumConfig(pasted) !== null) {
+                    event.preventDefault();
+                    autoFormat(pasted);
+                  }
+                }}
+                onBlur={() => autoFormat(text)}
               />
               {dirty && text.trim() && !config && (
                 <s-banner tone="critical" heading="Invalid configuration">
