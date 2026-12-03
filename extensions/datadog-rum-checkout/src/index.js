@@ -26,6 +26,6 @@
 // self.DD_RUM._setDebug(true); // Log SDK internal errors to the worker console
 // self.DD_RUM.init({ plugins: [self.DD_RUM.shopifyAppPixelPlugin()] });
 
-self.importScripts("https://www.datadoghq-browser-agent.com/us1/v7/datadog-rum-shopify.js");
+self.importScripts("https://www.datad0g-browser-agent.com/datadog-rum-shopify-app-pixel.js");
 self.DD_RUM._setDebug(true);
 self.DD_RUM.init({ plugins: [self.DD_RUM.shopifyAppPixelPlugin()] });
