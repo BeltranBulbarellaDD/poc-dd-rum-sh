@@ -1,3 +1,9 @@
 .cache
 build
 node_modules
+# Local data and credentials: the dev database holds real store access tokens
+prisma/*.sqlite*
+.env
+.env.*
+.shopify
+shopify.app.local.toml
