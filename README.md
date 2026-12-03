@@ -6,15 +6,19 @@ and Datadog Druids form components.
 
 ## Development
 
-Requires Node.js 22.12+ and [Shopify CLI](https://shopify.dev/docs/api/shopify-cli).
+Requires Node.js 22.12+, [Shopify CLI](https://shopify.dev/docs/api/shopify-cli) and Docker.
 
 ```sh
 yarn install
+colima start
+docker compose up -d   # local Postgres
+echo 'DATABASE_URL="postgresql://postgres:postgres@localhost:5432/shopify_app"' >> .env
 yarn dev
 ```
 
-Shopify CLI supplies the app environment, creates the development tunnel, and
-prepares the Prisma SQLite database. Prisma stores Shopify authentication sessions.
+Shopify CLI supplies the app environment and creates the development tunnel. `yarn dev`
+applies the Prisma migrations to the Postgres database in `DATABASE_URL`. Prisma stores
+Shopify authentication sessions.
 
 ## Checks
 
