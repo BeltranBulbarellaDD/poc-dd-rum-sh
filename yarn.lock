@@ -256,6 +256,39 @@
     "@babel/helper-string-parser" "^7.29.7"
     "@babel/helper-validator-identifier" "^7.29.7"
 
+"@datadog/browser-core@7.19.0":
+  version "7.19.0"
+  resolved "https://registry.yarnpkg.com/@datadog/browser-core/-/browser-core-7.19.0.tgz#f97dc779f643a1300ca830704b7818b05cf42769"
+  integrity sha512-Ubxx8kg1eH892fE/skMUD9AAzlyjs6MsGOzewVdATbU44IXIJuIFufCsm+bY7a2+nB0zX85g8u26LW1T2YIvqQ==
+  dependencies:
+    "@datadog/js-core" "0.0.23"
+
+"@datadog/browser-rum-core@7.19.0":
+  version "7.19.0"
+  resolved "https://registry.yarnpkg.com/@datadog/browser-rum-core/-/browser-rum-core-7.19.0.tgz#c3773dad033657eeaf5f523bb3c08b760a7c3a44"
+  integrity sha512-knyAaaiQpibS7rDDh1kTT7s2beP1xML5svHa9aGCNDWlP3Qsb+YYpFWKjSBdk4bKS53vf12/ZGN81I900htzpQ==
+  dependencies:
+    "@datadog/browser-core" "7.19.0"
+    "@datadog/js-core" "0.0.23"
+
+"@datadog/browser-rum-react@^7.19.0":
+  version "7.19.0"
+  resolved "https://registry.yarnpkg.com/@datadog/browser-rum-react/-/browser-rum-react-7.19.0.tgz#eafe5e56006ac46a03ba522a0cecd295048f9b7c"
+  integrity sha512-4168GdI+ngGPb5mrD9L6bG2ygfuj0U9GgPOWCDjqGQK89gCiTokbPiYAL8PKOWW3HMShuckKWMJu7SKV4I0u4w==
+  dependencies:
+    "@datadog/browser-core" "7.19.0"
+    "@datadog/browser-rum-core" "7.19.0"
+    "@datadog/js-core" "0.0.23"
+
+"@datadog/browser-rum@^7.19.0":
+  version "7.19.0"
+  resolved "https://registry.yarnpkg.com/@datadog/browser-rum/-/browser-rum-7.19.0.tgz#b99d7558ec2ed9516c7277f2c556975494b0a358"
+  integrity sha512-bM7uezxt89EPbItIxwUNIf44vF0sJ3tInky3ftJkZlqNDbu9LLq4BVkxcn4bUoEmRBQWTDgRSnRvAZMPgobkIQ==
+  dependencies:
+    "@datadog/browser-core" "7.19.0"
+    "@datadog/browser-rum-core" "7.19.0"
+    "@datadog/js-core" "0.0.23"
+
 "@datadog/druids@0.1.0":
   version "0.1.0"
   resolved "https://registry.yarnpkg.com/@datadog/druids/-/druids-0.1.0.tgz#8c4228eebe7e2e8b64c9c3b4fb167567e3133c74"
@@ -272,6 +305,11 @@
   version "0.0.16"
   resolved "https://registry.yarnpkg.com/@datadog/js-core/-/js-core-0.0.16.tgz#c2a7c2f6f694c4f22b04faa2f98aefa19f563451"
   integrity sha512-JHDE2CrVWz3kpS2SwZij4/NjFB1vvYtG4qtQTmnXVtVKabgQoane1XqRc4FiITYsZkrGdABfETTJJVEPW0xVpQ==
+
+"@datadog/js-core@0.0.23":
+  version "0.0.23"
+  resolved "https://registry.yarnpkg.com/@datadog/js-core/-/js-core-0.0.23.tgz#8589a977b859d57afb8de5089f3c707758dda02e"
+  integrity sha512-AaDluda54W3mCsRGkjUEO2LjQQP3iwQKi5Lei1WDmGGV7kSb46GnAi6kEUN5PsgOZcQfdDIXEi3Qv27eMJoEDw==
 
 "@emnapi/core@1.10.0":
   version "1.10.0"

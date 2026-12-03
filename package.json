@@ -25,6 +25,8 @@
     "node": ">=22.12"
   },
   "dependencies": {
+    "@datadog/browser-rum": "^7.19.0",
+    "@datadog/browser-rum-react": "^7.19.0",
     "@datadog/druids": "0.1.0",
     "@datadog/js-core": "0.0.16",
     "@prisma/client": "^6.16.3",

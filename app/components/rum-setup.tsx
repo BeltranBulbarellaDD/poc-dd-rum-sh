@@ -10,6 +10,7 @@ import { ExternalLinkIcon } from "@datadog/druids/icons/ExternalLink";
 import { CheckCircledIcon } from "@datadog/druids/icons/CheckCircled";
 import "@datadog/druids/styles.css";
 import { useFetcher, useLoaderData } from "react-router";
+import { datadogRum } from "@datadog/browser-rum";
 import type { action, loader } from "../routes/app._index";
 import {
   ALWAYS_TRACKED_EVENTS,
@@ -116,6 +117,13 @@ export default function RumSetup() {
   const saved = result?.saved ? result.configuration : configuration;
   const error = loadError || result?.errors.join(" ");
   const embedStatus = useEmbedStatus();
+
+  // The server reports its failures as banner messages: send each one to RUM
+  useEffect(() => {
+    if (error) {
+      datadogRum.addError(new Error(error));
+    }
+  }, [error, result]);
 
   // State
   const [text, setText] = useState(configuration);
