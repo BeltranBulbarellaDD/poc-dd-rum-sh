@@ -15,6 +15,45 @@
         productId: {{ product.id | json }},
         collectionId: {{ collection.id | json }}
       });
+      {%- assign attached_context = app.metafields.datadog.attached_context.value | default: 'shop.name,shop.myshopifyDomain,checkout.token,checkout.order.id,checkout.totalPrice.amount,checkout.currencyCode' | split: ',' %}
+      // Merchant-selected global context (App Home), as context.shopify.<path>, with the paths of the
+      // Web Pixel data used by the checkout pixel. Only the selected fields are rendered. Merged with
+      // the view context `shopify` above.
+      var values = {
+        {%- for key in attached_context %}
+        {%- case key %}
+        {%- when 'shop.name' %}{{ key | json }}: {{ shop.name | json }},
+        {%- when 'shop.myshopifyDomain' %}{{ key | json }}: {{ shop.permanent_domain | json }},
+        {%- when 'shop.countryCode' %}{{ key | json }}: {{ shop.address.country_code | json }},
+        {%- when 'shop.paymentSettings.currencyCode' %}{{ key | json }}: {{ shop.currency | json }},
+        {%- when 'shop.storefrontUrl' %}{{ key | json }}: {{ shop.url | json }},
+        {%- when 'customer.id' %}{{ key | json }}: {{ customer.id | append: '' | json }},
+        {%- when 'customer.email' %}{{ key | json }}: {{ customer.email | json }},
+        {%- when 'customer.firstName' %}{{ key | json }}: {{ customer.first_name | json }},
+        {%- when 'customer.lastName' %}{{ key | json }}: {{ customer.last_name | json }},
+        {%- when 'customer.phone' %}{{ key | json }}: {{ customer.phone | json }},
+        {%- when 'customer.ordersCount' %}{{ key | json }}: {{ customer.orders_count | json }},
+        {%- when 'purchasingCompany.company.id' %}{{ key | json }}: {{ customer.current_company.id | append: '' | json }},
+        {%- when 'purchasingCompany.company.name' %}{{ key | json }}: {{ customer.current_company.name | json }},
+        {%- when 'purchasingCompany.company.externalId' %}{{ key | json }}: {{ customer.current_company.external_id | json }},
+        {%- when 'purchasingCompany.location.id' %}{{ key | json }}: {{ customer.current_location.id | append: '' | json }},
+        {%- when 'purchasingCompany.location.name' %}{{ key | json }}: {{ customer.current_location.name | json }},
+        {%- when 'purchasingCompany.location.externalId' %}{{ key | json }}: {{ customer.current_location.external_id | json }},
+        {%- when 'cart.totalQuantity' %}{{ key | json }}: {{ cart.item_count | json }},
+        {%- when 'cart.cost.totalAmount.currencyCode' %}{{ key | json }}: {{ cart.currency.iso_code | json }},
+        {%- when 'cart.attributes' %}{{ key | json }}: {{ cart.attributes | json }},
+        {%- endcase %}
+        {%- endfor %}
+      };
+      var context = {};
+      Object.keys(values).forEach(function (key) {
+        var path = key.split('.');
+        var last = path.pop();
+        if (values[key] !== null && values[key] !== '') {
+          path.reduce(function (object, part) { return (object[part] = object[part] || {}); }, context)[last] = values[key];
+        }
+      });
+      DD_RUM.setGlobalContextProperty('shopify', context);
     });
   </script>
 {% endif %}

@@ -1,5 +1,10 @@
+import { GraphqlQueryError } from "@shopify/shopify-api";
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
-import { parseTrackedEvents, type RumConfig } from "./rum-config";
+import {
+  parseAttachedContext,
+  parseTrackedEvents,
+  type RumConfig,
+} from "./rum-config";
 
 export const RUM_CONFIG_QUERY = `#graphql
   query RumConfiguration {
@@ -7,6 +12,9 @@ export const RUM_CONFIG_QUERY = `#graphql
       id
       rumConfig: metafield(namespace: "datadog", key: "rum_config") {
         jsonValue
+      }
+      attachedContext: metafield(namespace: "datadog", key: "attached_context") {
+        value
       }
     }
   }
@@ -22,24 +30,27 @@ export const RUM_CONFIG_MUTATION = `#graphql
 `;
 
 export async function readRumConfig(admin: AdminApiContext) {
-  const response = await admin.graphql(RUM_CONFIG_QUERY);
-  const result = await response.json();
-  const installation = result.data?.currentAppInstallation;
-  if (("errors" in result && result.errors) || !installation?.id) {
-    throw new Error(
-      "Could not load the store's RUM configuration. Please retry.",
-    );
-  }
+  // GraphQL and HTTP errors throw. HTTP errors throw a Response that the Shopify library uses to
+  // retry or re-authenticate (ex: token revoked after a reinstall), so they are never caught here.
+  const result = await (await admin.graphql(RUM_CONFIG_QUERY)).json();
+  const installation = result.data.currentAppInstallation;
   return {
     installationId: installation.id as string,
     config: (installation.rumConfig?.jsonValue ?? null) as unknown,
+    attachedContext: parseAttachedContext(installation.attachedContext?.value),
   };
 }
 
+function userErrorMessages(payload: { userErrors: { message: string }[] }) {
+  return payload.userErrors.map((error) => error.message);
+}
+
+/** Returns the Shopify user errors, empty when saved. */
 export async function saveRumConfig(
   admin: AdminApiContext,
   installationId: string,
   config: RumConfig,
+  attachedContext: string[],
 ) {
   const response = await admin.graphql(RUM_CONFIG_MUTATION, {
     variables: {
@@ -51,20 +62,19 @@ export async function saveRumConfig(
           type: "json",
           value: JSON.stringify(config),
         },
+        {
+          // Read by the storefront embed
+          ownerId: installationId,
+          namespace: "datadog",
+          key: "attached_context",
+          type: "single_line_text_field",
+          value: attachedContext.join(",") || "none",
+        },
       ],
     },
   });
   const result = await response.json();
-  if (
-    ("errors" in result && result.errors) ||
-    !result.data?.metafieldsSet ||
-    result.data.metafieldsSet.userErrors?.length ||
-    !result.data.metafieldsSet.metafields?.length
-  ) {
-    throw new Error(
-      "Could not confirm that the configuration was saved. Please retry.",
-    );
-  }
+  return userErrorMessages(result.data.metafieldsSet);
 }
 
 export const WEB_PIXEL_QUERY = `#graphql
@@ -94,36 +104,37 @@ export const WEB_PIXEL_UPDATE_MUTATION = `#graphql
   }
 `;
 
-// Shopify returns an error instead of null when the app has no web pixel yet.
 export async function readWebPixel(admin: AdminApiContext) {
+  let result;
   try {
-    const result = await (await admin.graphql(WEB_PIXEL_QUERY)).json();
-    const webPixel = result.data?.webPixel;
-    if (!webPixel?.id) return null;
-    const settings =
-      typeof webPixel.settings === "string"
-        ? JSON.parse(webPixel.settings)
-        : webPixel.settings;
-    return {
-      id: webPixel.id as string,
-      trackedEvents: parseTrackedEvents(settings?.trackedEvents),
-    };
-  } catch {
-    return null;
+    result = await (await admin.graphql(WEB_PIXEL_QUERY)).json();
+  } catch (error) {
+    // Shopify answers with a GraphQL error instead of null when the app has no web pixel yet
+    if (error instanceof GraphqlQueryError) return null;
+    throw error;
   }
+  const { id, settings } = result.data.webPixel;
+  return {
+    id: id as string,
+    // A JSON-encoded string: https://shopify.dev/docs/api/admin-graphql/latest/queries/webPixel
+    trackedEvents: parseTrackedEvents(JSON.parse(settings).trackedEvents),
+  };
 }
 
+/** Creates the web pixel when `id` is null. Returns the Shopify user errors, empty when saved. */
 export async function saveWebPixel(
   admin: AdminApiContext,
   id: string | null,
   config: RumConfig,
   trackedEvents: string[],
+  attachedContext: string[],
 ) {
   const webPixel = {
     settings: {
       rumConfig: JSON.stringify(config),
       // "none" keeps an empty selection apart from a blank (default) setting
       trackedEvents: trackedEvents.join(",") || "none",
+      attachedContext: attachedContext.join(",") || "none",
     },
   };
   const response = id
@@ -134,14 +145,7 @@ export async function saveWebPixel(
         variables: { webPixel },
       });
   const result = await response.json();
-  const payload = id
-    ? result.data?.webPixelUpdate
-    : result.data?.webPixelCreate;
-  if (("errors" in result && result.errors) || !payload?.webPixel) {
-    throw new Error(
-      payload?.userErrors
-        ?.map((error: { message: string }) => error.message)
-        .join(" ") || "Could not connect checkout tracking. Please retry.",
-    );
-  }
+  return userErrorMessages(
+    id ? result.data.webPixelUpdate : result.data.webPixelCreate,
+  );
 }

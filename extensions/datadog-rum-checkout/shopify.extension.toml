@@ -21,3 +21,8 @@ type = "single_line_text_field"
 name = "Tracked events"
 description = "Comma-separated Shopify events collected besides page_viewed and ui_extension_errored"
 type = "single_line_text_field"
+
+[settings.fields.attachedContext]
+name = "Attached context"
+description = "Comma-separated Shopify data attached as context.shopify, ex: shop.name,checkout.token"
+type = "single_line_text_field"

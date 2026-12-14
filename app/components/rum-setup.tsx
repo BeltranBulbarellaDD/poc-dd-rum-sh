@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { SaveBar } from "@shopify/app-bridge-react";
 import { DruidsEnvironment } from "@datadog/druids/layout/DruidsEnvironment";
 import { JsonEditor } from "./json-editor";
+import { Select } from "./select.client";
 import { Button } from "@datadog/druids/form/Button";
-import { StatusPill } from "@datadog/druids/pills/StatusPill";
 import { Badge } from "@datadog/druids/pills/Badge";
 import { Text } from "@datadog/druids/typography/Text";
 import { RumIcon } from "@datadog/druids/icons/Rum";
@@ -15,6 +16,9 @@ import type { action, loader } from "../routes/app._index";
 import {
   ALWAYS_TRACKED_EVENTS,
   CHECKOUT_EVENTS,
+  CHECKOUT_ONLY_CONTEXT,
+  CONTEXT_GROUPS,
+  PERSONAL_DATA_CONTEXT,
   formatRumConfig,
   parseRumConfig,
   rumApplicationUrl,
@@ -108,14 +112,18 @@ function Step({
   );
 }
 
+function sameItems(a: string[], b: string[]) {
+  return a.length === b.length && a.every((item) => b.includes(item));
+}
+
 export default function RumSetup() {
   // Data
-  const { configuration, checkoutConnected, trackedEvents, loadError } =
+  const { configuration, checkoutConnected, trackedEvents, attachedContext } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const result = fetcher.data;
   const saved = result?.saved ? result.configuration : configuration;
-  const error = loadError || result?.errors.join(" ");
+  const error = result?.errors.join(" ");
   const embedStatus = useEmbedStatus();
 
   // The server reports its failures as banner messages: send each one to RUM
@@ -130,17 +138,10 @@ export default function RumSetup() {
   const saving = fetcher.state !== "idle";
   const dirty = text !== saved;
   const [selectedEvents, setSelectedEvents] = useState(trackedEvents);
-  const eventsDirty =
-    selectedEvents.length !== trackedEvents.length ||
-    selectedEvents.some((event) => !trackedEvents.includes(event));
-
-  function toggleEvent(event: string) {
-    setSelectedEvents((selected) =>
-      selected.includes(event)
-        ? selected.filter((other) => other !== event)
-        : [...selected, event],
-    );
-  }
+  const eventsDirty = !sameItems(selectedEvents, trackedEvents);
+  const [selectedContext, setSelectedContext] = useState(attachedContext);
+  const contextDirty = !sameItems(selectedContext, attachedContext);
+  const hasChanges = dirty || eventsDirty || contextDirty;
 
   // Config
   const { config, errors } = parseRumConfig(text);
@@ -153,32 +154,57 @@ export default function RumSetup() {
     if (formatted !== null) setText(formatted);
   }
 
+  // Activate saves first when needed, since the embed only runs with a saved configuration. The
+  // theme editor replaces the admin page, so it is opened once the save is done.
+  const activateAfterSave = useRef(false);
   useEffect(() => {
     if (result?.saved) setText(result.configuration);
-  }, [result]);
+    if (activateAfterSave.current && fetcher.state === "idle") {
+      activateAfterSave.current = false;
+      if (result?.saved) openThemeEditor();
+    }
+  }, [result, fetcher.state]);
+
+  function save(intent?: "connect-checkout") {
+    fetcher.submit(
+      {
+        configuration: text,
+        attachedContext: selectedContext.join(",") || "none",
+        trackedEvents: selectedEvents.join(",") || "none",
+        ...(intent && { intent }),
+      },
+      { method: "post" },
+    );
+  }
+
+  function activate() {
+    if (dirty || !saved) {
+      activateAfterSave.current = true;
+      save();
+    } else {
+      openThemeEditor();
+    }
+  }
+
+  function discard() {
+    setText(saved);
+    setSelectedEvents(trackedEvents);
+    setSelectedContext(attachedContext);
+  }
 
   return (
     <DruidsEnvironment>
       <s-page heading="RUM Setup">
-        <s-button
-          slot="primary-action"
-          variant="primary"
-          onClick={() =>
-            fetcher.submit(
-              {
-                configuration: text,
-                ...(checkoutConnected && {
-                  trackedEvents: selectedEvents.join(",") || "none",
-                }),
-              },
-              { method: "post" },
-            )
-          }
-          disabled={saving || !config || !(dirty || eventsDirty) || !!loadError}
-          loading={saving}
-        >
-          Save
-        </s-button>
+        {/* Shown by Shopify at the top of the admin while there are unsaved changes */}
+        <SaveBar id="rum-save-bar" open={hasChanges}>
+          <button
+            variant="primary"
+            onClick={() => save()}
+            disabled={saving || !config}
+            loading={saving ? "" : undefined}
+          />
+          <button onClick={discard} disabled={saving} />
+        </SaveBar>
         {error && <s-banner tone="critical">{error}</s-banner>}
         <s-section>
           <s-stack direction="block" gap="large">
@@ -227,19 +253,13 @@ export default function RumSetup() {
               description={
                 <>
                   Paste the configuration from your RUM application&apos;s setup
-                  page in Datadog — JSON or JavaScript, it is normalized
-                  automatically. Required: applicationId, clientToken, site.
+                  page in Datadog.
                 </>
               }
               action={
-                <s-stack direction="inline" alignItems="center" gap="base">
-                  {dirty && (
-                    <StatusPill level="warning">Unsaved changes</StatusPill>
-                  )}
-                  <s-link href={rumListUrl(config?.site)} target="_blank">
-                    Where do I find this?
-                  </s-link>
-                </s-stack>
+                <s-link href={rumListUrl(config?.site)} target="_blank">
+                  Where do I find this?
+                </s-link>
               }
             >
               <JsonEditor
@@ -247,7 +267,7 @@ export default function RumSetup() {
                 label="RUM configuration JSON"
                 value={text}
                 placeholder='{ "applicationId": "…", "clientToken": "…", "site": "datadoghq.com" }'
-                isDisabled={saving || !!loadError}
+                isDisabled={saving}
                 onValueChange={setText}
                 onPaste={(event) => {
                   const pasted = event.clipboardData.getData("text");
@@ -276,8 +296,8 @@ export default function RumSetup() {
               }
               action={
                 <Button
-                  onClick={openThemeEditor}
-                  isDisabled={!saved || embedStatus === "checking"}
+                  onClick={activate}
+                  isDisabled={!config || saving || embedStatus === "checking"}
                   isPrimary={embedStatus !== "active"}
                   label={
                     embedStatus === "active" ? "Open theme editor" : "Activate"
@@ -293,13 +313,8 @@ export default function RumSetup() {
               description="Capture checkout events with a Shopify web pixel. Choose which events are collected below. Session Replay isn't available on checkout pages."
               action={
                 <Button
-                  onClick={() =>
-                    fetcher.submit(
-                      { intent: "connect-checkout" },
-                      { method: "post" },
-                    )
-                  }
-                  isDisabled={!saved || saving || checkoutConnected}
+                  onClick={() => save("connect-checkout")}
+                  isDisabled={!config || saving || checkoutConnected}
                   isPrimary={!checkoutConnected}
                   label={checkoutConnected ? "Connected" : "Connect"}
                 />
@@ -343,7 +358,13 @@ export default function RumSetup() {
                             }}
                             disabled={!isEnabled}
                             aria-pressed={isSelected}
-                            onClick={() => toggleEvent(event)}
+                            onClick={() =>
+                              setSelectedEvents((current) =>
+                                isSelected
+                                  ? current.filter((other) => other !== event)
+                                  : [...current, event],
+                              )
+                            }
                           >
                             <Badge
                               label={event}
@@ -359,6 +380,68 @@ export default function RumSetup() {
                 ))}
               </s-stack>
             </Step>
+            <s-divider />
+            <s-stack direction="block" gap="base">
+              <s-stack direction="block">
+                <Text weight="bold">Attach Shopify context</Text>
+                <Text variant="secondary">
+                  Added to every storefront and checkout event under
+                  context.shopify, and sent to your Datadog organization.
+                </Text>
+              </s-stack>
+              {CONTEXT_GROUPS.map(({ key: group, label, fields }) => {
+                const options = fields.map((field) => {
+                  const key = `${group}.${field}`;
+                  return {
+                    value: key,
+                    label: CHECKOUT_ONLY_CONTEXT.includes(key)
+                      ? `${field} (checkout only)`
+                      : PERSONAL_DATA_CONTEXT.includes(key)
+                        ? `${field} (personal data)`
+                        : field,
+                  };
+                });
+                const setGroupContext = (keys: string[]) =>
+                  setSelectedContext((current) => [
+                    ...current.filter((key) => !key.startsWith(`${group}.`)),
+                    ...keys,
+                  ]);
+                return (
+                  <s-grid
+                    key={group}
+                    gridTemplateColumns="1fr auto"
+                    alignItems="center"
+                    gap="base"
+                  >
+                    <Select
+                      multi
+                      clearable
+                      isFullWidth
+                      floatingLabel={label}
+                      placeholder="Not attached"
+                      disabled={saving}
+                      options={options}
+                      value={options.filter(({ value }) =>
+                        selectedContext.includes(value),
+                      )}
+                      onChange={(selected: { value: string }[] | null) =>
+                        setGroupContext(
+                          (selected ?? []).map(({ value }) => value),
+                        )
+                      }
+                    />
+                    <Button
+                      size="sm"
+                      label="Select all"
+                      isDisabled={saving}
+                      onClick={() =>
+                        setGroupContext(options.map(({ value }) => value))
+                      }
+                    />
+                  </s-grid>
+                );
+              })}
+            </s-stack>
           </s-stack>
         </s-section>
       </s-page>

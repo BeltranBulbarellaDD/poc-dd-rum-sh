@@ -7,124 +7,83 @@ import type {
 import { data } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { parseRumConfig, parseTrackedEvents } from "../rum-config";
+import {
+  parseAttachedContext,
+  parseRumConfig,
+  parseTrackedEvents,
+} from "../rum-config";
 import {
   readRumConfig,
   readWebPixel,
   saveRumConfig,
   saveWebPixel,
 } from "../rum-config.server";
-import type { RumConfig } from "../rum-config";
 import RumSetup from "../components/rum-setup";
 
+// Nothing is caught here: the Shopify library throws Responses to retry or re-authenticate (ex: the
+// stored token was revoked after a reinstall), and the ErrorBoundary of app.tsx handles them.
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
-  try {
-    const [{ config }, webPixel] = await Promise.all([
-      readRumConfig(admin),
-      readWebPixel(admin),
-    ]);
-    return {
-      configuration: config === null ? "" : JSON.stringify(config, null, 2),
-      checkoutConnected: webPixel !== null,
-      trackedEvents: webPixel?.trackedEvents ?? parseTrackedEvents(undefined),
-      loadError: "",
-    };
-  } catch {
-    return {
-      configuration: "",
-      checkoutConnected: false,
-      trackedEvents: parseTrackedEvents(undefined),
-      loadError:
-        "Could not load your configuration. Reload this page to try again.",
-    };
-  }
+  const [{ config, attachedContext }, webPixel] = await Promise.all([
+    readRumConfig(admin),
+    readWebPixel(admin),
+  ]);
+  return {
+    configuration: config === null ? "" : JSON.stringify(config, null, 2),
+    checkoutConnected: webPixel !== null,
+    trackedEvents: webPixel?.trackedEvents ?? parseTrackedEvents(undefined),
+    attachedContext,
+  };
 };
 
+// Saves the configuration, and the web pixel when it exists or `intent` is "connect-checkout"
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return data(
-      { saved: false, configuration: "", errors: ["Invalid form submission."] },
-      { status: 400 },
-    );
-  }
-  if (form.get("intent") === "connect-checkout") {
-    try {
-      const [{ config }, webPixel] = await Promise.all([
-        readRumConfig(admin),
-        readWebPixel(admin),
-      ]);
-      if (!config) throw new Error("Save your RUM configuration first.");
-      await saveWebPixel(
-        admin,
-        webPixel?.id ?? null,
-        config as RumConfig,
-        webPixel?.trackedEvents ?? parseTrackedEvents(undefined),
-      );
-      return { saved: false, configuration: "", errors: [] as string[] };
-    } catch (error) {
-      return data(
-        {
-          saved: false,
-          configuration: "",
-          errors: [(error as Error).message],
-        },
-        { status: 502 },
-      );
-    }
-  }
-  const configuration = form.get("configuration");
-  const parsed = parseRumConfig(
-    typeof configuration === "string" ? configuration : "",
-  );
+  const form = await request.formData();
+  const parsed = parseRumConfig(String(form.get("configuration") ?? ""));
   if (!parsed.config) {
     return data(
       { saved: false, configuration: "", errors: parsed.errors },
       { status: 400 },
     );
   }
-  try {
-    const { installationId } = await readRumConfig(admin);
-    await saveRumConfig(admin, installationId, parsed.config);
-    const errors: string[] = [];
-    const webPixel = await readWebPixel(admin);
-    if (webPixel) {
-      try {
-        await saveWebPixel(
-          admin,
-          webPixel.id,
-          parsed.config,
-          form.has("trackedEvents")
-            ? parseTrackedEvents(form.get("trackedEvents"))
-            : webPixel.trackedEvents,
-        );
-      } catch {
-        errors.push(
-          "Configuration saved, but checkout tracking could not be updated.",
-        );
-      }
-    }
-    return {
-      saved: true,
-      configuration: JSON.stringify(parsed.config, null, 2),
-      errors,
-    };
-  } catch {
+  const attachedContext = parseAttachedContext(form.get("attachedContext"));
+  const [{ installationId }, webPixel] = await Promise.all([
+    readRumConfig(admin),
+    readWebPixel(admin),
+  ]);
+  const configErrors = await saveRumConfig(
+    admin,
+    installationId,
+    parsed.config,
+    attachedContext,
+  );
+  if (configErrors.length) {
     return data(
-      {
-        saved: false,
-        configuration: "",
-        errors: [
-          "Could not confirm that the configuration was saved. Please retry.",
-        ],
-      },
-      { status: 502 },
+      { saved: false, configuration: "", errors: configErrors },
+      { status: 422 },
     );
   }
+  const errors: string[] = [];
+  if (webPixel || form.get("intent") === "connect-checkout") {
+    const pixelErrors = await saveWebPixel(
+      admin,
+      webPixel?.id ?? null,
+      parsed.config,
+      parseTrackedEvents(form.get("trackedEvents")),
+      attachedContext,
+    );
+    if (pixelErrors.length) {
+      errors.push(
+        `Configuration saved, but checkout tracking could not be updated: ${pixelErrors.join(" ")}`,
+      );
+    }
+  }
+  return {
+    saved: true,
+    configuration: JSON.stringify(parsed.config, null, 2),
+    errors,
+  };
 };
 
 export default RumSetup;

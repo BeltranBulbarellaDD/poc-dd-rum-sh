@@ -110,6 +110,120 @@ export function parseTrackedEvents(setting: unknown): string[] {
     : DEFAULT_TRACKED_EVENTS;
 }
 
+// Shopify data the merchant can attach to every storefront and checkout event, as
+// `context.shopify.<path>` global context. Fields are paths in the Web Pixel data: the pixel plugin of
+// the Browser SDK copies the value at each selected path. The storefront embed maps them to Liquid.
+// https://shopify.dev/docs/api/web-pixels-api/standard-api/init
+// https://shopify.dev/docs/api/liquid/objects
+export const CONTEXT_GROUPS = [
+  {
+    key: "shop",
+    label: "Shop",
+    fields: [
+      "name",
+      "myshopifyDomain",
+      "countryCode",
+      "paymentSettings.currencyCode",
+      "storefrontUrl",
+    ],
+  },
+  {
+    key: "customer",
+    label: "Customer",
+    fields: ["id", "email", "firstName", "lastName", "phone", "ordersCount"],
+  },
+  {
+    key: "purchasingCompany",
+    label: "B2B company",
+    fields: [
+      "company.id",
+      "company.name",
+      "company.externalId",
+      "location.id",
+      "location.name",
+      "location.externalId",
+    ],
+  },
+  {
+    key: "cart",
+    label: "Cart",
+    fields: [
+      "id",
+      "totalQuantity",
+      "cost.totalAmount.amount",
+      "cost.totalAmount.currencyCode",
+      "attributes",
+    ],
+  },
+  {
+    key: "checkout",
+    label: "Checkout (checkout pages only)",
+    fields: [
+      "token",
+      "order.id",
+      "order.customer.isFirstOrder",
+      "totalPrice.amount",
+      "subtotalPrice.amount",
+      "totalTax.amount",
+      "discountsAmount.amount",
+      "shippingLine.price.amount",
+      "currencyCode",
+      "discountApplications",
+      "lineItems",
+      "attributes",
+      "email",
+      "phone",
+      "buyerAcceptsEmailMarketing",
+      "buyerAcceptsSmsMarketing",
+      "localization.country.isoCode",
+      "localization.language.isoCode",
+      "localization.market.handle",
+      "transactions",
+      "shippingAddress",
+      "billingAddress",
+    ],
+  },
+];
+
+// Not available in the storefront Liquid objects
+export const CHECKOUT_ONLY_CONTEXT = [
+  "cart.id",
+  "cart.cost.totalAmount.amount",
+];
+
+// Personal data of the shopper: flagged in App Home so merchants opt in knowingly
+export const PERSONAL_DATA_CONTEXT = [
+  "customer.email",
+  "customer.firstName",
+  "customer.lastName",
+  "customer.phone",
+  "checkout.email",
+  "checkout.phone",
+  "checkout.shippingAddress",
+  "checkout.billingAddress",
+];
+
+const CONTEXT_KEYS = CONTEXT_GROUPS.flatMap(({ key, fields }) =>
+  fields.map((field) => `${key}.${field}`),
+);
+
+// Attached when the setting is not saved yet. Keep in sync with the storefront embed and the SDK.
+const DEFAULT_ATTACHED_CONTEXT = [
+  "shop.name",
+  "shop.myshopifyDomain",
+  "checkout.token",
+  "checkout.order.id",
+  "checkout.totalPrice.amount",
+  "checkout.currencyCode",
+];
+
+/** Parses the comma-separated `attachedContext` setting, like `parseTrackedEvents`. */
+export function parseAttachedContext(setting: unknown): string[] {
+  return typeof setting === "string" && setting.trim()
+    ? setting.split(",").filter((key) => CONTEXT_KEYS.includes(key))
+    : DEFAULT_ATTACHED_CONTEXT;
+}
+
 // The Datadog RUM setup page shows the config as a JavaScript object literal (unquoted
 // keys, single quotes, trailing commas), which JSON.parse rejects. JSON5 is a superset of
 // JSON built around ES5 object literal syntax, so it accepts both.

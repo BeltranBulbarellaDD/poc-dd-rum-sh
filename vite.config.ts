@@ -56,6 +56,8 @@ export default defineConfig({
     assetsInlineLimit: 0,
   },
   optimizeDeps: {
-    include: ["@shopify/app-bridge-react"],
+    // The `.client` Select import is only found at runtime: without this, Vite re-bundles the deps
+    // mid-session and the page mixes two React copies ("Cannot read properties of null (reading 'useContext')")
+    include: ["@shopify/app-bridge-react", "@datadog/druids/form/Select"],
   },
 }) satisfies UserConfig;
