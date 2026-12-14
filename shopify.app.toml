@@ -31,3 +31,40 @@ redirect_urls = [ "https://example.com/api/auth" ]
 [build]
 include_config_on_deploy = true
 automatically_update_urls_on_dev = true
+
+# Servers the theme app embed loads the SDK from and sends data to (required since Dec 8, 2026):
+# https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+# One intake per `Site` of @datadog/js-core, and `*.` for its `sdk-configuration` and `quota` subdomains.
+[network_access]
+allowed_sources = [
+  # SDK bundle and its chunks (session replay recorder…)
+  "https://www.datadoghq-browser-agent.com",
+  "https://www.datad0g-browser-agent.com",
+  # datadoghq.com (US1)
+  "https://browser-intake-datadoghq.com",
+  "https://*.browser-intake-datadoghq.com",
+  # us3.datadoghq.com
+  "https://browser-intake-us3-datadoghq.com",
+  "https://*.browser-intake-us3-datadoghq.com",
+  # us5.datadoghq.com
+  "https://browser-intake-us5-datadoghq.com",
+  "https://*.browser-intake-us5-datadoghq.com",
+  # datadoghq.eu (EU1)
+  "https://browser-intake-datadoghq.eu",
+  "https://*.browser-intake-datadoghq.eu",
+  # ap1.datadoghq.com
+  "https://browser-intake-ap1-datadoghq.com",
+  "https://*.browser-intake-ap1-datadoghq.com",
+  # ap2.datadoghq.com
+  "https://browser-intake-ap2-datadoghq.com",
+  "https://*.browser-intake-ap2-datadoghq.com",
+  # ddog-gov.com (US1-FED)
+  "https://browser-intake-ddog-gov.com",
+  "https://*.browser-intake-ddog-gov.com",
+  # us2.ddog-gov.com (US2-FED)
+  "https://browser-intake-us2-ddog-gov.com",
+  "https://*.browser-intake-us2-ddog-gov.com",
+  # datad0g.com (staging)
+  "https://browser-intake-datad0g.com",
+  "https://*.browser-intake-datad0g.com",
+]
