@@ -4,6 +4,9 @@ node_modules
 .DS_Store
 
 /.cache
+/.vite
+/test-results
+/playwright-report
 /build
 /app/build
 /public/build/
@@ -12,6 +15,7 @@ node_modules
 /prisma/dev.sqlite
 /prisma/dev.sqlite-journal
 database.sqlite
+/.archify
 
 .env
 .env.*

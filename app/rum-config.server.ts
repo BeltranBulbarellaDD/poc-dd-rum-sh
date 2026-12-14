@@ -109,15 +109,30 @@ export async function readWebPixel(admin: AdminApiContext) {
   try {
     result = await (await admin.graphql(WEB_PIXEL_QUERY)).json();
   } catch (error) {
-    // Shopify answers with a GraphQL error instead of null when the app has no web pixel yet
-    if (error instanceof GraphqlQueryError) return null;
+    // Shopify answers "No web pixel was found for this app." when the app has no web pixel yet.
+    // The error message is the first GraphQL error. Other errors surface.
+    if (
+      error instanceof GraphqlQueryError &&
+      error.message.includes("No web pixel was found")
+    ) {
+      return null;
+    }
     throw error;
   }
   const { id, settings } = result.data.webPixel;
+  // A JSON-encoded string: https://shopify.dev/docs/api/admin-graphql/latest/queries/webPixel
+  const { rumConfig, attachedContext, trackedEvents } = JSON.parse(
+    settings,
+  ) as {
+    rumConfig?: string;
+    attachedContext?: string;
+    trackedEvents?: string;
+  };
   return {
     id: id as string,
-    // A JSON-encoded string: https://shopify.dev/docs/api/admin-graphql/latest/queries/webPixel
-    trackedEvents: parseTrackedEvents(JSON.parse(settings).trackedEvents),
+    trackedEvents: parseTrackedEvents(trackedEvents),
+    rumConfig,
+    attachedContext,
   };
 }
 

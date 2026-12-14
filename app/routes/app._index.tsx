@@ -31,6 +31,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     configuration: config === null ? "" : JSON.stringify(config, null, 2),
     checkoutConnected: webPixel !== null,
+    // The pixel settings can lag behind the saved configuration (ex: a rejected update):
+    // surfaced so App Home can offer a retry instead of treating checkout as up to date.
+    checkoutStale:
+      webPixel !== null &&
+      (webPixel.rumConfig !== JSON.stringify(config) ||
+        webPixel.attachedContext !== (attachedContext.join(",") || "none")),
     trackedEvents: webPixel?.trackedEvents ?? parseTrackedEvents(undefined),
     attachedContext,
   };

@@ -19,6 +19,8 @@ EXPOSE 3000
 WORKDIR /app
 
 ENV NODE_ENV=production
+# Default APM service name, overridden with `--set-env-vars DD_SERVICE=…` when needed.
+ENV DD_SERVICE="poc-dd-rum"
 
 COPY package.json yarn.lock .npmrc ./
 COPY extensions/datadog-rum-checkout/package.json extensions/datadog-rum-checkout/

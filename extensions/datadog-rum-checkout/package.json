@@ -1,6 +1,5 @@
 {
   "name": "datadog-rum-checkout",
   "private": true,
-  "version": "1.0.0",
-  "main": "dist/main.js"
+  "version": "1.0.0"
 }

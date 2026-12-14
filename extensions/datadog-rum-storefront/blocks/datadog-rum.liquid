@@ -6,9 +6,34 @@
       d = o.createElement(u); d.async = 1; d.src = n
       d.crossOrigin = 'anonymous'
       n = o.getElementsByTagName(u)[0]; n.parentNode.insertBefore(d, n)
-    })(window, document, 'script', 'https://www.datad0g-browser-agent.com/datadog-rum-shopify-app-pixel.js', 'DD_RUM');
+    })(window, document, 'script', 'https://www.datad0g-browser-agent.com/datadog-rum-shopify-shopify-test-deploy.js', 'DD_RUM');
     DD_RUM.onReady(function () {
-      DD_RUM.init({{ rum_config | json }});
+      var config = {{ rum_config | json }};
+      var configuredConsent = config.trackingConsent;
+      // Start not-granted: nothing is collected until Shopify reports the visitor's
+      // analytics consent. A merchant-configured 'not-granted' always wins.
+      DD_RUM.init(Object.assign({}, config, { trackingConsent: 'not-granted' }));
+
+      function syncTrackingConsent() {
+        var privacy = window.Shopify && window.Shopify.customerPrivacy;
+        var allowed = privacy && privacy.analyticsProcessingAllowed() && configuredConsent !== 'not-granted';
+        DD_RUM.setTrackingConsent(allowed ? 'granted' : 'not-granted');
+      }
+
+      document.addEventListener('visitorConsentCollected', syncTrackingConsent);
+      if (window.Shopify && window.Shopify.customerPrivacy) {
+        syncTrackingConsent();
+      } else if (window.Shopify && typeof window.Shopify.loadFeatures === 'function') {
+        // The consent API loads lazily on stores with a cookie banner.
+        window.Shopify.loadFeatures([{ name: 'consent-tracking-api', version: '1.0' }], function (error) {
+          if (error) {
+            // RUM stays not-granted until a visitorConsentCollected event
+            console.error('[Datadog RUM] Shopify Customer Privacy API failed to load', error);
+            return;
+          }
+          syncTrackingConsent();
+        });
+      }
       // Storefront counterpart of the product_viewed, collection_viewed and cart_viewed pixel events
       DD_RUM.setViewContextProperty('shopify', {
         pageType: {{ request.page_type | json }},
@@ -28,11 +53,8 @@
         {%- when 'shop.paymentSettings.currencyCode' %}{{ key | json }}: {{ shop.currency | json }},
         {%- when 'shop.storefrontUrl' %}{{ key | json }}: {{ shop.url | json }},
         {%- when 'customer.id' %}{{ key | json }}: {{ customer.id | append: '' | json }},
-        {%- when 'customer.email' %}{{ key | json }}: {{ customer.email | json }},
-        {%- when 'customer.firstName' %}{{ key | json }}: {{ customer.first_name | json }},
-        {%- when 'customer.lastName' %}{{ key | json }}: {{ customer.last_name | json }},
-        {%- when 'customer.phone' %}{{ key | json }}: {{ customer.phone | json }},
         {%- when 'customer.ordersCount' %}{{ key | json }}: {{ customer.orders_count | json }},
+        {%- when 'customer.email' %}{%- when 'customer.firstName' %}{%- when 'customer.lastName' %}{%- when 'customer.phone' %}{% comment %}Never rendered: shopper contact details must not reach the page HTML before consent; the checkout pixel serves them through Shopify's consent-gated Customer Privacy API instead.{% endcomment %}
         {%- when 'purchasingCompany.company.id' %}{{ key | json }}: {{ customer.current_company.id | append: '' | json }},
         {%- when 'purchasingCompany.company.name' %}{{ key | json }}: {{ customer.current_company.name | json }},
         {%- when 'purchasingCompany.company.externalId' %}{{ key | json }}: {{ customer.current_company.external_id | json }},

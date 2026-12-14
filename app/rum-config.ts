@@ -85,7 +85,7 @@ export const CHECKOUT_EVENTS = [
 // Always collected by the pixel, whatever the selection.
 export const ALWAYS_TRACKED_EVENTS = ["page_viewed", "ui_extension_errored"];
 
-const OPTIONAL_EVENTS = CHECKOUT_EVENTS.flatMap(({ events }) => events).filter(
+export const OPTIONAL_EVENTS = CHECKOUT_EVENTS.flatMap(({ events }) => events).filter(
   (event) => !ALWAYS_TRACKED_EVENTS.includes(event),
 );
 
@@ -185,10 +185,15 @@ export const CONTEXT_GROUPS = [
   },
 ];
 
-// Not available in the storefront Liquid objects
+// Not attached on the storefront: missing from the Liquid objects, or shopper contact details
+// that the embed keeps out of the page HTML
 export const CHECKOUT_ONLY_CONTEXT = [
   "cart.id",
   "cart.cost.totalAmount.amount",
+  "customer.email",
+  "customer.firstName",
+  "customer.lastName",
+  "customer.phone",
 ];
 
 // Personal data of the shopper: flagged in App Home so merchants opt in knowingly
@@ -237,8 +242,6 @@ export function parseRumConfig(text: string): {
   config: RumConfig | null;
   errors: string[];
 } {
-  if (text.length > 16384)
-    return { config: null, errors: ["Configuration must be at most 16 KB."] };
   let config;
   try {
     config = JSON.parse(text);
@@ -256,10 +259,12 @@ export function parseRumConfig(text: string): {
     ...originalConsoleMethods,
     error: (message) => errors.push(String(message)),
   });
-  return {
-    config: validated ? { ...config, ...validated } : null,
-    errors,
-  };
+  const normalized = validated ? { ...config, ...validated } : null;
+  // The metafield stores compact JSON: measure the value that is stored, so the editor's
+  // formatting cannot make a configuration that fits fail to save.
+  if (normalized && JSON.stringify(normalized).length > 16384)
+    return { config: null, errors: ["Configuration must be at most 16 KB."] };
+  return { config: normalized, errors };
 }
 
 /** Pretty-prints the configuration as JSON, normalizing JavaScript-style input. */

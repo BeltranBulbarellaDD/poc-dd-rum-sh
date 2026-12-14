@@ -30,6 +30,52 @@ yarn build
 shopify app config validate --json
 ```
 
+## Tests
+
+| Suite       | Command                 | Runs against                    | Credentials              |
+| ----------- | ----------------------- | ------------------------------- | ------------------------ |
+| Unit        | `yarn test`             | Fake Admin API responses        | None                     |
+| Integration | `yarn test:integration` | The dev store's Admin API       | App client ID and secret |
+| E2E         | `yarn test:e2e`         | The dev storefront, in Chromium | Storefront password      |
+
+**Unit** (`tests/unit`, Vitest) covers the configuration parsing, the Admin API
+helpers in `app/rum-config.server.ts` and the App Home route loader and action.
+`tests/unit/fake-admin.ts` answers each GraphQL operation by name and throws
+`GraphqlQueryError` like the Shopify library does.
+
+**Integration** (`tests/integration`, Vitest) runs the same helpers and the route loader
+against `devstore-vlkpbg9v.myshopify.com` (override with `SHOPIFY_STORE`). Before the
+suite, `tests/integration/global-setup.ts` gets the app credentials and exchanges them
+for a 24 hour Admin API token with the
+[client credentials grant](https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant),
+on every run:
+
+- `SHOPIFY_API_KEY` and `SHOPIFY_API_SECRET` when set (CI, from Vault).
+- Otherwise `shopify app env show`, so a logged-in Shopify CLI is enough locally.
+
+The grant only works for a store in the same Shopify organization as the app. The run
+fails, rather than skips, when the credentials or the token are unavailable.
+
+The suite changes the store: it deletes and recreates the web pixel. It reconnects a
+missing pixel before starting and restores the pixel settings at the end. If a run stops
+halfway, the next one starts from a pixel with the default checkout events, since the
+event selection is only stored in the pixel.
+
+**E2E** (`tests/e2e`, Playwright) checks the theme app embed on the storefront: the SDK
+starts once and not-granted, views carry the attached Shopify context, and withdrawing
+analytics consent stops the session. The tests answer the RUM intake themselves, so no
+data reaches the store's Datadog organization. The store sits behind Cloudflare, so the
+tests run one at a time with 15 s between them. The storefront-to-checkout flow is
+tested in the Browser SDK repository
+([DataDog/browser-sdk#5374](https://github.com/DataDog/browser-sdk/pull/5374)).
+
+```sh
+npx playwright install chromium   # once
+yarn test:e2e
+```
+
+`SHOPIFY_STOREFRONT_URL` and `SHOPIFY_STOREFRONT_PASSWORD` override the dev store.
+
 ## Configuration
 
 `shopify.app.toml` defines the app identity, URLs, scopes, and lifecycle webhooks.

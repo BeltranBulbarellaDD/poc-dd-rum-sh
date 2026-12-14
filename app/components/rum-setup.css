@@ -1,0 +1,12 @@
+/* Numbered circle of the setup steps, until Druids ships a stepper component */
+.step-number {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--ui-border, #d0d0da);
+  font-size: 13px;
+  font-weight: 600;
+}

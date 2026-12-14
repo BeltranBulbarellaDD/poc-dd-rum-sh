@@ -1,0 +1,70 @@
+# Cloud Run service for the backend, including the Datadog Agent sidecar.
+#
+# Deployed with `gcloud run services replace` after the first `--source` deploy
+# created the image. Deployment steps: https://datadoghq.atlassian.net/wiki/spaces/RUMP/pages/7508820035/Shopify+App Containers share the instance's network
+# namespace, so the app reaches the Agent on localhost:8126 without config.
+#
+# Fill in before deploying:
+#   - image: the image URL from the first deploy
+#     (`gcloud run services describe poc-dd-rum --format 'value(spec.template.spec.containers[0].image)'`)
+#   - SHOPIFY_APP_URL: the run.app URL from the first deploy
+#   - DD_VERSION: the commit SHA being deployed
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: poc-dd-rum
+  labels:
+    cloud.googleapis.com/location: REGION
+spec:
+  template:
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 300
+      containers:
+      # The app: App Home iframe + Shopify webhooks. The ingress container
+      # (the one with ports) gets the traffic; PORT is set to containerPort.
+      - name: app
+        image: REGION-docker.pkg.dev/dd-plt-ddog-rum-shopify-app/cloud-run-source-deploy/poc-dd-rum:TAG
+        ports:
+        - name: http1
+          containerPort: 3000
+        env:
+        - name: NODE_ENV
+          value: production
+        - name: SHOPIFY_APP_URL
+          value: https://REPLACE.run.app
+        # dd-trace: loaded before anything else by the start script; identifies
+        # traces on the Datadog backend.
+        - name: DD_SERVICE
+          value: poc-dd-rum
+        - name: DD_VERSION
+          value: REPLACE_WITH_COMMIT_SHA
+        - name: SHOPIFY_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: shopify-api-key
+        - name: SHOPIFY_API_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: shopify-api-secret
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: database-url
+      # The Datadog Agent: APM receiver for the app container (localhost:8126).
+      # No ports: a sidecar. DD_API_KEY comes from Secret Manager like the rest.
+      - name: datadog-agent
+        image: gcr.io/datadoghq/agent:7
+        env:
+        - name: DD_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: dd-api-key
+        - name: DD_SITE
+          value: datadoghq.com
+        - name: DD_APM_NON_LOCAL_TRAFFIC
+          value: "true"
